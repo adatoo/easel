@@ -2,7 +2,7 @@ name: ci
 
 # Branch protection requires only `CI Gate`. Every job runs a `task`, so CI and
 # `task ci` can't drift apart. The version and issue checks are the
-# engineering-standards workflows, vendored at v0.6.1. Every job runs on
+# engineering-standards workflows, vendored. Every job runs on
 # GitHub-hosted runners: the repo is public (ADR-0005).
 
 on:

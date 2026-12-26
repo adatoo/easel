@@ -25,7 +25,7 @@ GitHub's hosted macOS without trouble.
   `vars.LINUX_RUNNER || 'ubuntu-latest'` and `vars.MAC_RUNNER || 'macos-26'`; the repo has neither
   variable and no self-hosted runner registered, so a fork has nothing to target.
 - **Vendor the four shared workflows** into `.github/workflows/`, unchanged apart from a header
-  comment naming the source version (v0.6.1), and call them as `./.github/workflows/<name>.yml`.
+  comment naming the source version, and call them as `./.github/workflows/<name>.yml`.
   To update one, copy the new version over it. This departs from the standards' "reuse, don't
   copy" rule, which assumes private repos.
 - Fork pull requests need approval before their workflows run (Settings ▸ Actions).
