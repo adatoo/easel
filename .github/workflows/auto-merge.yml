@@ -1,6 +1,6 @@
 name: auto-merge
 
-# Vendored unchanged from adatoo/engineering-standards v0.6.1, apart from these
+# Vendored unchanged from adatoo/engineering-standards v0.7.0, apart from these
 # comments (ADR-0005): a public repo can't call workflows in a private one. To update,
 # copy the new version over this file and keep this note.
 
@@ -106,7 +106,7 @@ jobs:
             --jq '[.protection.required_status_checks.checks[]?.context, .protection.required_status_checks.contexts[]?] | .[]')"
           rules="$(gh api "repos/$REPO/rules/branches/$BASE" \
             --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | .[]')"
-          if ! printf '%s\n%s\n' "$classic" "$rules" | grep -qxF "$REQUIRED"; then
+          if ! grep -qxF "$REQUIRED" <<<"$classic"$'\n'"$rules"; then
             echo "::error::$BASE does not require '$REQUIRED', so auto-merge would merge before CI. Protect $BASE first (scripts/apply-repo-settings.sh)."
             exit 1
           fi
