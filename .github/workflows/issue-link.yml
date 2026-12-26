@@ -1,13 +1,15 @@
 name: issue-link
 
-# Vendored unchanged from adatoo/engineering-standards v0.6.1, apart from these
+# Vendored unchanged from adatoo/engineering-standards v0.7.0, apart from these
 # comments (ADR-0005): a public repo can't call workflows in a private one. To update,
 # copy the new version over this file and keep this note.
 
 # Reusable check for AGENTS.md §"Planning: issues and ideas": every PR closes
-# an issue (`Closes #N` in its body, or an issue linked in the sidebar).
-# Dependabot PRs are exempt. Uses GitHub's own closing-issue references, so
-# any closing keyword GitHub honours counts, and a mention alone does not.
+# an issue (`Closes #N` in its body, or an issue linked in the sidebar), or
+# says `Refs #N` for an issue labelled `needs-manual-test`, which stays open
+# until the owner has checked it. Dependabot PRs are exempt. Uses GitHub's own
+# closing-issue references, so any closing keyword GitHub honours counts, and a
+# mention alone does not.
 #
 #   issue-link:
 #     uses: adatoo/engineering-standards/.github/workflows/issue-link.yml@vX.Y.Z  # a release tag
@@ -34,7 +36,7 @@ jobs:
     name: issue-link
     runs-on: ${{ inputs.runner }}
     steps:
-      - name: Require a closing issue reference
+      - name: Require an issue reference
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ github.event.pull_request.number }}
@@ -46,10 +48,34 @@ jobs:
             echo "Dependabot PR: exempt from the issue link."
             exit 0
           fi
-          issues="$(gh pr view "$PR" --repo "$REPO" --json closingIssuesReferences \
-            --jq '[.closingIssuesReferences[] | "#\(.number)"] | join(" ")')"
-          if [ -z "$issues" ]; then
-            echo "::error::PR #$PR closes no issue. Add 'Closes #N' to its body (AGENTS.md: every PR has an issue)."
-            exit 1
+          label=needs-manual-test
+
+          # Whether #$1 is an issue (not a PR) that carries the label.
+          needs_manual_test() {
+            [ "$(gh api "repos/$REPO/issues/$1" \
+              --jq "(has(\"pull_request\") | not) and any(.labels[]; .name == \"$label\")" \
+              2>/dev/null)" = true ]
+          }
+
+          closing="$(gh pr view "$PR" --repo "$REPO" --json closingIssuesReferences \
+            --jq '.closingIssuesReferences[].number')"
+          if [ -n "$closing" ]; then
+            for n in $closing; do
+              if needs_manual_test "$n"; then
+                echo "::warning::PR #$PR closes #$n, which is labelled $label. Say 'Refs #$n' so that it stays open until the owner has checked it."
+              fi
+            done
+            echo "PR #$PR closes: ${closing//$'\n'/ }"
+            exit 0
           fi
-          echo "PR #$PR closes $issues"
+
+          body="$(gh pr view "$PR" --repo "$REPO" --json body --jq .body)"
+          refs="$(grep -oiE '\brefs:? +#[0-9]+' <<<"$body" | grep -oE '[0-9]+$' | sort -un || true)"
+          for n in $refs; do
+            if needs_manual_test "$n"; then
+              echo "PR #$PR refers to #$n, which is labelled $label."
+              exit 0
+            fi
+          done
+          echo "::error::PR #$PR links no issue. Add 'Closes #N' to its body, or 'Refs #N' if the issue is labelled $label (AGENTS.md: every PR has an issue)."
+          exit 1
